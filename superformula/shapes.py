@@ -29,7 +29,10 @@ def make_live(obj, preset):
 
 
 def apply_preset(obj, preset):
-    """Set the sliders to a preset. A limb that has been placed keeps its size and place."""
+    """Set the sliders to a preset, which unlocks the exponents.
+
+    A limb that has been placed keeps its size and place.
+    """
     if preset not in PRESETS:
         raise ValueError(f"no preset {preset!r}; choose from {', '.join(PRESETS)}")
     settings, values = obj.superformula, PRESETS[preset][1]
@@ -52,8 +55,9 @@ def add(name, preset="SPHERE", *, start=None, end=None, roll=0.0,
     obj = bpy.data.objects.new(name, placeholder_mesh(name))
     try:
         make_live(obj, preset)
-        for key, value in sliders.items():
-            setattr(obj.superformula, key, value)
+        # Locks first and n1 last, so the order given makes no difference and a locked n1 wins
+        for key in sorted(sliders, key=lambda k: (not k.endswith("_lock"), k.endswith("_n1"))):
+            setattr(obj.superformula, key, sliders[key])
         if start is None:
             obj.location, obj.rotation_euler = location, rotation
         else:

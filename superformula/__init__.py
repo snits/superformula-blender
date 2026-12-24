@@ -16,6 +16,10 @@ From a script (all angles in radians):
     body.superformula.size = (3, 3, 2)      # joined parts stay on the surface
     sf.stick(hat, body)                # the same for a part that is not joined
 
+    body.superformula.around_lock = True    # n1, n2 and n3 move as one, starting from n1
+    body.superformula.around_n2 = 8         # sets all three
+    body.superformula.around_lock = False   # they stay at 8 and are separate again
+
 A misspelled slider or a value outside its limits raises an error. help(sf.add),
 help(sf.combine) and sf.sliders() say more.
 """
@@ -28,7 +32,7 @@ from bpy_extras.object_utils import AddObjectHelper, object_data_add
 from . import attach
 from .attach import is_stuck, stick, stick_all, unstick
 from .draw import VIEW3D_OT_superformula_draw_limb
-from .nodes import PARAMS, find_modifier, get_input
+from .nodes import LOCKED_KEYS, PARAMS, find_modifier, get_input, live_key
 from .presets import PRESET_ITEMS, PRESETS
 from .shapes import (
     add, apply_preset, combine, is_closed, make_live, parts_of, pieces, place, placeholder_mesh,
@@ -56,6 +60,11 @@ def _setting(key, label, kind, default, low, high, description):
         return socket.value if socket else default
 
     def write(self, value):
+        if key.endswith("_lock") and self.input(key).value and not value:
+            # Unlocking keeps the shape: n2 and n3 start from where n1 is now
+            modifier, curve = find_modifier(self.id_data), key.removesuffix("lock")
+            for name in LOCKED_KEYS:
+                get_input(modifier, curve + name).value = self.input(curve + "n1").value
         self.input(key).value = value
         self.id_data.update_tag()
 
@@ -75,8 +84,9 @@ class SuperformulaSettings(bpy.types.PropertyGroup):
     __annotations__ = {key: _setting(key, *rest) for _, key, *rest in PARAMS}
 
     def input(self, key):
+        """The input that decides this slider's value. Locked exponents share one."""
         modifier = find_modifier(self.id_data)
-        return get_input(modifier, key) if modifier else None
+        return get_input(modifier, live_key(modifier, key)) if modifier else None
 
     def has(self, key):
         """Whether this object has the slider. Plain objects have none."""
@@ -93,7 +103,7 @@ class SuperformulaSettings(bpy.types.PropertyGroup):
         if not self.has(key):
             raise AttributeError(f"{self.id_data.name!r} was made by an older version of the "
                                  f"add-on, which had no {key!r} slider")
-        low, high, _ = limits[key]
+        low, high, _ = limits[live_key(find_modifier(self.id_data), key)]
         if low is not None:
             for number in value if hasattr(value, "__len__") else (value,):
                 if not low <= number <= high:
@@ -253,17 +263,29 @@ class VIEW3D_PT_superformula(bpy.types.Panel):
             layout.operator_menu_enum("object.superformula_preset", "preset", text="Load Preset")
             column = layout.column()
             column.use_property_split = True
-            box, current = column, None
+            box, current, settings = column, None, obj.superformula
             for panel, key, label, *_ in PARAMS:
                 socket = get_input(modifier, key)
-                if socket is None:  # made by an older version
+                if socket is None or key.endswith("_lock"):  # made by an older version, or drawn below
                     continue
                 if panel != current:
                     current = panel
                     box = column.box() if panel else column
                     if panel:
                         box.label(text=panel)
-                box.prop(socket, "value", text=label)
+                curve, _, name = key.partition("_")
+                if name == "n1" and settings.has(curve + "_lock"):
+                    locked = getattr(settings, curve + "_lock")
+                    row = box.row(align=True)
+                    row.prop(socket, "value", text=label)
+                    row.prop(settings, curve + "_lock", text="",
+                             icon="LOCKED" if locked else "UNLOCKED")
+                elif live_key(modifier, key) != key:  # follows n1, so show that value
+                    row = box.row()
+                    row.enabled = False
+                    row.prop(settings, key, text=label)
+                else:
+                    box.prop(socket, "value", text=label)
 
         box = layout.box()
         box.label(text=f"Combine into {obj.name}")

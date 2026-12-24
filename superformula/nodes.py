@@ -15,13 +15,15 @@ import math
 import bpy
 
 # Bump when the node group changes, so old files keep the group they were saved with.
-VERSION = 2
+VERSION = 3
 TAG = "superformula_version"
 CREASE_TAG = "superformula_crease_version"
 
 _CURVE = (
     # key, label, type, default, min, max, description
     ("m", "Lobes (m)", "Int", 4, 0, 32, "How many times the curve repeats. 0 gives a plain circle"),
+    ("lock", "Lock Exponents", "Bool", False, None, None,
+     "Move n1, n2 and n3 as one, which goes from pointed through round to boxy"),
     ("n1", "Fill (n1)", "Float", 2.0, 0.05, 100.0,
      "Low values pinch the shape between lobes, high values fill it out"),
     ("n2", "Cos (n2)", "Float", 2.0, 0.0, 100.0, "Exponent of the cosine term"),
@@ -31,6 +33,8 @@ _CURVE = (
     ("b", "Scale (b)", "Float", 1.0, 0.1, 10.0,
      "Make this differ from a to give neighbouring lobes different lengths"),
 )
+
+LOCKED_KEYS = ("n2", "n3")  # these take n1's value while their curve is locked
 
 # (panel, key, label, type, default, min, max, description)
 PARAMS = (
@@ -111,6 +115,15 @@ def _build():
     group_in = nodes.new("NodeGroupInput")
     inputs = {s.identifier: s for s in group_in.outputs}
     p = {key: _Value(tree, inputs[tree["id_" + key]]) for _, key, *_ in PARAMS}
+
+    # Locked exponents all take n1. A Switch also makes Blender gray out the unused inputs.
+    for curve in ("around", "profile"):
+        for key in LOCKED_KEYS:
+            switch = nodes.new("GeometryNodeSwitch")
+            switch.input_type = "FLOAT"
+            for name, value in (("Switch", "lock"), ("False", key), ("True", "n1")):
+                links.new(p[f"{curve}_{value}"].socket, switch.inputs[name])
+            p[f"{curve}_{key}"] = _Value(tree, switch.outputs[0])
 
     def separate(socket):
         node = nodes.new("ShaderNodeSeparateXYZ")
@@ -264,3 +277,13 @@ def get_input(modifier, key):
     """
     identifier = modifier.node_group.get("id_" + key)
     return getattr(modifier.properties.inputs, identifier) if identifier else None
+
+
+def live_key(modifier, key):
+    """The key of the input that decides key's value: n1 for a locked n2 or n3."""
+    curve, _, name = key.partition("_")
+    if name in LOCKED_KEYS:
+        lock = get_input(modifier, curve + "_lock")
+        if lock and lock.value:
+            return curve + "_n1"
+    return key

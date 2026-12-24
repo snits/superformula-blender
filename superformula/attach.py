@@ -17,7 +17,7 @@ import numpy as np
 from bpy.app.handlers import persistent
 from mathutils import Matrix, Vector
 
-from .nodes import PARAMS, find_modifier, get_input
+from .nodes import PARAMS, find_modifier, get_input, live_key
 
 KEY = "superformula_stick"  # on the part: spot (3 numbers), where the spot was, where the part was
 CURVE_KEYS = ("m", "n1", "n2", "n3", "a", "b")
@@ -110,7 +110,7 @@ def shape_of(obj):
         return None
     values = []
     for _, key, _, _, default, *_ in PARAMS:
-        socket = get_input(modifier, key)  # None in shapes from older versions
+        socket = get_input(modifier, live_key(modifier, key))  # None in shapes from older versions
         value = socket.value if socket else default
         values.append(tuple(value) if key == "size" else value)
     return _shape(tuple(values))
