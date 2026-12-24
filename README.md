@@ -5,12 +5,13 @@ from, other objects. Needs Blender 5.3 or newer.
 
 ![Superformula shapes joined into swamp beasts](examples/swamp-beasts/swamp-beasts.png)
 
-**Install:** in a copy of this repository, build the zip with Blender's own command:
+**Install:** download `superformula-0.3.0.zip` from the
+[latest release](https://github.com/snits/superformula-blender/releases/latest) and drag it into the
+Blender window, or use Edit > Preferences > Get Extensions > arrow menu > Install from Disk.
+
+To build the zip yourself, run this in a copy of the repository:
 
     blender --command extension build --source-dir superformula
-
-Then drag `superformula-0.3.0.zip` into the Blender window, or use Edit > Preferences >
-Get Extensions > arrow menu > Install from Disk.
 
 **Use:**
 1. In the 3D view, choose Add > Mesh > Superformula, or press N and open the Superformula tab.
