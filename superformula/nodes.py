@@ -116,7 +116,7 @@ def _build():
     inputs = {s.identifier: s for s in group_in.outputs}
     p = {key: _Value(tree, inputs[tree["id_" + key]]) for _, key, *_ in PARAMS}
 
-    # Locked exponents all take n1. A Switch also makes Blender gray out the unused inputs.
+    # Locked exponents all take n1
     for curve in ("around", "profile"):
         for key in LOCKED_KEYS:
             switch = nodes.new("GeometryNodeSwitch")
